@@ -179,6 +179,18 @@ final class ClientTest extends TestCase
         );
     }
 
+    /** Opening to read only is EXAMINE, never SELECT: nothing read in it can mark a message (RFC 9051 s.6.3.3). */
+    #[Test]
+    public function aReadOnlyOpenIsAnExamineAndTheFolderSaysItIsReadOnly(): void
+    {
+        $client = $this->signedIn('', "* 2 EXISTS\r\n* OK [UIDVALIDITY 7]\r\na2 OK [READ-ONLY] examined\r\n");
+
+        $folder = $client->select(FolderName::fromWire('INBOX'), readOnly: true);
+
+        self::assertStringEndsWith("a2 EXAMINE INBOX\r\n", $this->written(), 'the subject: EXAMINE on the wire');
+        self::assertTrue($folder->readOnly, 'as the server answered it');
+    }
+
     #[Test]
     public function aSelectedFolderAndAFolderThatIsNotThere(): void
     {

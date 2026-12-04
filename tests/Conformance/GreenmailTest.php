@@ -11,6 +11,7 @@ use CoolMS\Imap\Transport\Security;
 use CoolMS\Imap\Value\Capability;
 use CoolMS\Imap\Value\FetchItem;
 use CoolMS\Imap\Value\FolderName;
+use CoolMS\Imap\Value\Section;
 use CoolMS\Imap\Value\UidSet;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -79,6 +80,37 @@ final class GreenmailTest extends TestCase
         $names = array_map(static fn ($folder) => $folder->name->wire, $client->folders());
         self::assertNotContains('Empty', $names);
         self::assertContains('Projects 2026', $names);
+    }
+
+    /**
+     * Reading leaves mail unread: opened to read only (the server says READ-ONLY), a whole message, its header
+     * and its text fetched, it is still without \Seen. The control: a \Seen stored on it shows, so the flags
+     * are read for real.
+     */
+    #[Test]
+    public function aReadOnlyOpenAndAWholeFetchLeaveAMessageUnread(): void
+    {
+        $client = $this->signedIn();
+        $message = "From: a@x.test\r\nSubject: unread\r\n\r\nbody\r\n";
+        $uid = (int) $client->append(FolderName::fromWire('INBOX'), $message);
+
+        $folder = $client->select(FolderName::fromWire('INBOX'), readOnly: true);
+        $client->uidFetch(UidSet::of([$uid]), [
+            FetchItem::body(),
+            FetchItem::body(Section::header()),
+            FetchItem::body(Section::text()),
+            FetchItem::envelope(),
+            FetchItem::bodyStructure(),
+        ]);
+        $flags = $client->uidFetch(UidSet::of([$uid]), [FetchItem::flags()])->messages[0]->flags;
+
+        self::assertTrue($folder->readOnly, 'the subject: GreenMail opened it to read only');
+        self::assertNotContains('\\Seen', $flags, 'and the message is still unread');
+
+        $client->select(FolderName::fromWire('INBOX'));
+        $client->uidStore(UidSet::of([$uid]), '+', ['\\Seen']);
+        $marked = $client->uidFetch(UidSet::of([$uid]), [FetchItem::flags()])->messages[0]->flags;
+        self::assertContains('\\Seen', $marked, 'control: a stored \\Seen is read back');
     }
 
     private function signedIn(): Client
