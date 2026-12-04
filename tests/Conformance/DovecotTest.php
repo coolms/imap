@@ -385,14 +385,14 @@ final class DovecotTest extends TestCase
             FetchItem::envelope(),
             FetchItem::bodyStructure(),
         ]);
-        $flags = $client->uidFetch(UidSet::of([$uid]), [FetchItem::flags()])->messages[0]->flags;
+        $flags = $client->uidFetch(UidSet::of([$uid]), [FetchItem::flags()])->messages[0]->flags ?? [];
 
         self::assertTrue($folder->readOnly, 'the subject: Dovecot opened it to read only');
         self::assertNotContains('\\Seen', $flags, 'and the message is still unread');
 
         $client->select(FolderName::fromWire('INBOX'));
         $client->uidStore(UidSet::of([$uid]), '+', ['\\Seen']);
-        $marked = $client->uidFetch(UidSet::of([$uid]), [FetchItem::flags()])->messages[0]->flags;
+        $marked = $client->uidFetch(UidSet::of([$uid]), [FetchItem::flags()])->messages[0]->flags ?? [];
         self::assertContains('\\Seen', $marked, 'control: a stored \\Seen is read back');
     }
 

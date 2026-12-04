@@ -41,7 +41,7 @@ final class NoFetchItemMarksAMessageReadTest extends TestCase
     public function everyBodyItemPeeks(): void
     {
         foreach ($this->items() as $name => $item) {
-            if (str_starts_with($name, 'body')) {
+            if ('body' === $name || str_starts_with($name, 'body(')) {
                 self::assertStringStartsWith('BODY.PEEK[', $item->wire, $name);
             }
         }

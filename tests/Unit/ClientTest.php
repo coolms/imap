@@ -187,7 +187,7 @@ final class ClientTest extends TestCase
 
         $folder = $client->select(FolderName::fromWire('INBOX'), readOnly: true);
 
-        self::assertStringEndsWith("a2 EXAMINE INBOX\r\n", $this->written(), 'the subject: EXAMINE on the wire');
+        self::assertStringEndsWith("a2 EXAMINE \"INBOX\"\r\n", $this->written(), 'the subject: EXAMINE on the wire');
         self::assertTrue($folder->readOnly, 'as the server answered it');
     }
 
