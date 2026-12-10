@@ -16,7 +16,8 @@ use function str_starts_with;
 
 /**
  * Reading a message never marks it read. A fetch of BODY[...], BINARY[...], RFC822 or RFC822.TEXT sets \Seen as a
- * side effect (RFC 9051 s.6.4.5); their PEEK forms do not. Every item this package can ask for is walked -- each
+ * side effect (RFC 9051 s.6.4.5); their PEEK forms do not. RFC822.HEADER does not set it either, and is refused too,
+ * to be safe. Every item this package can ask for is walked -- each
  * constructor, and the body item for every kind of section -- so an item added later that reads a body without
  * peeking fails here.
  */
