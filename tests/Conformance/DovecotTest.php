@@ -14,6 +14,7 @@ use CoolMS\Imap\Transport\Security;
 use CoolMS\Imap\Value\Capability;
 use CoolMS\Imap\Value\FetchItem;
 use CoolMS\Imap\Value\FolderName;
+use CoolMS\Imap\Value\Section;
 use CoolMS\Imap\Value\SpecialUse;
 use CoolMS\Imap\Value\UidSet;
 use CoolMS\Imap\Watch;
@@ -362,6 +363,50 @@ final class DovecotTest extends TestCase
         $client->rename($under, FolderName::fromWire('Project'));
 
         self::assertSame(1, $client->counts(FolderName::fromWire('Project'))->messages);
+    }
+
+    /**
+     * Reading leaves mail unread: opened to read only (the server says READ-ONLY), a whole message, its header
+     * and its text fetched, it is still without \Seen; opened to write, where a fetch that does not peek would set
+     * \Seen, the same fetch leaves it unread too. The control: a \Seen stored on it shows, so the flags are read
+     * for real.
+     */
+    #[Test]
+    public function aReadOnlyOpenAndAWholeFetchLeaveAMessageUnread(): void
+    {
+        $client = $this->signedIn();
+        $message = "From: a@x.test\r\nSubject: unread\r\n\r\nbody\r\n";
+        $uid = (int) $client->append(FolderName::fromWire('INBOX'), $message);
+
+        $folder = $client->select(FolderName::fromWire('INBOX'), readOnly: true);
+        $client->uidFetch(UidSet::of([$uid]), [
+            FetchItem::body(),
+            FetchItem::body(Section::header()),
+            FetchItem::body(Section::text()),
+            FetchItem::envelope(),
+            FetchItem::bodyStructure(),
+        ]);
+        $flags = $client->uidFetch(UidSet::of([$uid]), [FetchItem::flags()])->messages[0]->flags ?? [];
+
+        self::assertTrue($folder->readOnly, 'the subject: Dovecot opened it to read only');
+        self::assertNotContains('\\Seen', $flags, 'and the message is still unread');
+
+        // Opened to write, the server would set \Seen on a body item that does not peek: the same items leave it
+        // unread here too, so this fails if one stops peeking.
+        $client->select(FolderName::fromWire('INBOX'));
+        $client->uidFetch(UidSet::of([$uid]), [
+            FetchItem::body(),
+            FetchItem::body(Section::header()),
+            FetchItem::body(Section::text()),
+            FetchItem::envelope(),
+            FetchItem::bodyStructure(),
+        ]);
+        $written = $client->uidFetch(UidSet::of([$uid]), [FetchItem::flags()])->messages[0]->flags ?? [];
+        self::assertNotContains('\\Seen', $written, 'opened to write, the peeking fetch leaves it unread');
+
+        $client->uidStore(UidSet::of([$uid]), '+', ['\\Seen']);
+        $marked = $client->uidFetch(UidSet::of([$uid]), [FetchItem::flags()])->messages[0]->flags ?? [];
+        self::assertContains('\\Seen', $marked, 'control: a stored \\Seen is read back');
     }
 
     protected function setUp(): void
